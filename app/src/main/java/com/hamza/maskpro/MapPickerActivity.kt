@@ -3,16 +3,20 @@ package com.hamza.maskpro
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
+import android.graphics.Color
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.*
-import android.graphics.Color
 
 class MapPickerActivity : Activity() {
 
     private lateinit var webView: WebView
     private lateinit var coordinates: TextView
+
+    private var selectedLat = 30.1575
+    private var selectedLon = 71.5249
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,15 +27,15 @@ class MapPickerActivity : Activity() {
         }
 
         val heading = TextView(this).apply {
-            text = "Select Test Location"
-            textSize = 22f
+            text = "SELECT TEST LOCATION"
+            textSize = 21f
             setTextColor(Color.BLACK)
             setPadding(16, 18, 16, 12)
         }
 
         coordinates = TextView(this).apply {
-            text = "Latitude: --\nLongitude: --"
-            textSize = 16f
+            text = "Latitude: $selectedLat\nLongitude: $selectedLon"
+            textSize = 15f
             setTextColor(Color.DKGRAY)
             setPadding(16, 10, 16, 10)
         }
@@ -44,9 +48,25 @@ class MapPickerActivity : Activity() {
         }
 
         val resetButton = Button(this).apply {
-            text = "Reset Map to Multan"
+            text = "RESET MAP TO MULTAN"
             setOnClickListener {
                 webView.evaluateJavascript("resetMap()", null)
+            }
+        }
+
+        val useButton = Button(this).apply {
+            text = "USE THIS LOCATION"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(0, 130, 115))
+
+            setOnClickListener {
+                val result = Intent().apply {
+                    putExtra("latitude", selectedLat)
+                    putExtra("longitude", selectedLon)
+                }
+
+                setResult(Activity.RESULT_OK, result)
+                finish()
             }
         }
 
@@ -63,6 +83,8 @@ class MapPickerActivity : Activity() {
         )
 
         layout.addView(resetButton)
+        layout.addView(useButton)
+
         setContentView(layout)
 
         webView.loadDataWithBaseURL(
@@ -75,11 +97,20 @@ class MapPickerActivity : Activity() {
     }
 
     inner class MapBridge {
+
         @JavascriptInterface
         fun updateLocation(lat: Double, lon: Double) {
+
+            if (!lat.isFinite() || !lon.isFinite()) return
+            if (lat !in -90.0..90.0) return
+            if (lon !in -180.0..180.0) return
+
             runOnUiThread {
+                selectedLat = lat
+                selectedLon = lon
+
                 coordinates.text =
-                    "Latitude: $lat\nLongitude: $lon"
+                    "Latitude: $selectedLat\nLongitude: $selectedLon"
             }
         }
     }
@@ -88,6 +119,7 @@ class MapPickerActivity : Activity() {
         <!DOCTYPE html>
         <html>
         <head>
+
         <meta name="viewport"
               content="width=device-width, initial-scale=1">
 
@@ -102,12 +134,15 @@ class MapPickerActivity : Activity() {
                 margin: 0;
             }
         </style>
+
         </head>
 
         <body>
+
         <div id="map"></div>
 
         <script>
+
             var map = L.map('map').setView(
                 [30.1575, 71.5249], 13
             );
@@ -127,7 +162,11 @@ class MapPickerActivity : Activity() {
 
             function sendCoordinates() {
                 var p = marker.getLatLng();
-                AndroidBridge.updateLocation(p.lat, p.lng);
+
+                AndroidBridge.updateLocation(
+                    p.lat,
+                    p.lng
+                );
             }
 
             marker.on('dragend', sendCoordinates);
@@ -139,12 +178,19 @@ class MapPickerActivity : Activity() {
 
             function resetMap() {
                 map.setView([30.1575, 71.5249], 13);
-                marker.setLatLng([30.1575, 71.5249]);
+
+                marker.setLatLng([
+                    30.1575,
+                    71.5249
+                ]);
+
                 sendCoordinates();
             }
 
             setTimeout(sendCoordinates, 1000);
+
         </script>
+
         </body>
         </html>
     """.trimIndent()
