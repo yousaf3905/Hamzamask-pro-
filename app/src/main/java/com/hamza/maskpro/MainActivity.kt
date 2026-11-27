@@ -6,13 +6,12 @@ import android.app.Activity
 import android.os.Bundle
 import android.content.pm.PackageManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.provider.Settings
 import android.view.Gravity
-import android.view.View
 import android.widget.*
 import android.os.Build
 import java.text.SimpleDateFormat
@@ -33,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var altitude: TextView
     private lateinit var speed: TextView
     private lateinit var provider: TextView
+    private lateinit var testLocation: TextView
 
     private var locationManager: LocationManager? = null
     private var gpsListener: LocationListener? = null
@@ -40,14 +40,19 @@ class MainActivity : Activity() {
 
     companion object {
         private const val LOCATION_REQUEST = 101
+        private const val MAP_REQUEST = 102
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         locationManager = getSystemService(Context.LOCATION_SERVICE)
                 as LocationManager
+
         showDashboard()
     }
+
+    private lateinit var currentContent: LinearLayout
 
     private fun baseLayout(title: String) {
         root = LinearLayout(this).apply {
@@ -78,15 +83,13 @@ class MainActivity : Activity() {
         currentContent = content
     }
 
-    private lateinit var currentContent: LinearLayout
-
     private fun showDashboard() {
         gpsScreen = false
         stopGps()
 
         baseLayout("HAMZA MASK PRO")
 
-        addCard("GPS TOOLS", "Live GPS location and accuracy") {
+        addCard("GPS TOOLS", "Live GPS and Map Picker") {
             showGpsScreen()
         }
 
@@ -117,6 +120,7 @@ class MainActivity : Activity() {
                 "dd MMM yyyy, hh:mm:ss a",
                 Locale.getDefault()
             ).format(Date())
+
             message("Time Tools", date)
         }
     }
@@ -124,6 +128,7 @@ class MainActivity : Activity() {
     private fun showGpsScreen() {
         gpsScreen = true
         stopGps()
+
         baseLayout("GPS TOOLS")
 
         gpsStatus = addText("Status: Waiting for permission", 15f, accent)
@@ -134,8 +139,20 @@ class MainActivity : Activity() {
         speed = addText("Speed: --", 16f, Color.WHITE)
         provider = addText("Provider: --", 16f, Color.WHITE)
 
+        testLocation = addText(
+            "Selected Test Location: Not selected",
+            15f,
+            accent
+        )
+
         addButton("GET LIVE LOCATION") {
             requestGpsPermission()
+        }
+
+        addButton("SELECT TEST LOCATION - MAP") {
+            stopGps()
+            val intent = Intent(this, MapPickerActivity::class.java)
+            startActivityForResult(intent, MAP_REQUEST)
         }
 
         addButton("STOP GPS") {
@@ -148,6 +165,22 @@ class MainActivity : Activity() {
         }
 
         requestGpsPermission()
+    }
+
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == MAP_REQUEST && resultCode == Activity.RESULT_OK) {
+            val lat = data?.getDoubleExtra("latitude", 0.0) ?: 0.0
+            val lon = data?.getDoubleExtra("longitude", 0.0) ?: 0.0
+
+            testLocation.text =
+                "Selected Test Location:\nLatitude: $lat\nLongitude: $lon"
+        }
     }
 
     private fun addText(
@@ -167,8 +200,10 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
+
         params.setMargins(0, 5, 0, 5)
         currentContent.addView(view, params)
+
         return view
     }
 
@@ -184,6 +219,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
+
         params.setMargins(0, 8, 0, 8)
         currentContent.addView(button, params)
     }
@@ -223,6 +259,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
+
         params.setMargins(0, 7, 0, 7)
         currentContent.addView(box, params)
     }
@@ -301,21 +338,11 @@ class MainActivity : Activity() {
 
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
-                    latitude.text =
-                        "Latitude: ${location.latitude}"
-
-                    longitude.text =
-                        "Longitude: ${location.longitude}"
-
-                    accuracy.text =
-                        "Accuracy: ${location.accuracy} meters"
-
-                    altitude.text =
-                        "Altitude: ${location.altitude} meters"
-
-                    speed.text =
-                        "Speed: ${location.speed} m/s"
-
+                    latitude.text = "Latitude: ${location.latitude}"
+                    longitude.text = "Longitude: ${location.longitude}"
+                    accuracy.text = "Accuracy: ${location.accuracy} meters"
+                    altitude.text = "Altitude: ${location.altitude} meters"
+                    speed.text = "Speed: ${location.speed} m/s"
                     provider.text =
                         "Provider: ${location.provider ?: "Unknown"}"
 
