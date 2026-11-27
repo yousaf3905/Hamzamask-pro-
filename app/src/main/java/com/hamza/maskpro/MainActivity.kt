@@ -1,102 +1,191 @@
 
 package com.hamza.maskpro
 
+import android.Manifest
 import android.app.Activity
 import android.os.Bundle
+import android.content.pm.PackageManager
 import android.content.Context
 import android.graphics.Color
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.ScrollView
-import android.widget.Toast
+import android.widget.*
 import android.os.Build
-import android.provider.Settings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity() {
 
-    private val bgColor = Color.rgb(15, 18, 30)
-    private val cardColor = Color.rgb(29, 34, 52)
-    private val accentColor = Color.rgb(0, 190, 160)
-    private lateinit var content: LinearLayout
+    private val bg = Color.rgb(15, 18, 30)
+    private val card = Color.rgb(29, 34, 52)
+    private val accent = Color.rgb(0, 190, 160)
+
+    private lateinit var root: LinearLayout
+    private lateinit var gpsStatus: TextView
+    private lateinit var latitude: TextView
+    private lateinit var longitude: TextView
+    private lateinit var accuracy: TextView
+    private lateinit var altitude: TextView
+    private lateinit var speed: TextView
+    private lateinit var provider: TextView
+
+    private var locationManager: LocationManager? = null
+    private var gpsListener: LocationListener? = null
+    private var gpsScreen = false
+
+    companion object {
+        private const val LOCATION_REQUEST = 101
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        locationManager = getSystemService(Context.LOCATION_SERVICE)
+                as LocationManager
         showDashboard()
     }
 
-    private fun showDashboard() {
-        val root = LinearLayout(this).apply {
+    private fun baseLayout(title: String) {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bgColor)
-            setPadding(20, 24, 20, 20)
+            setBackgroundColor(bg)
+            setPadding(20, 22, 20, 20)
         }
 
         val scroll = ScrollView(this)
-        content = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
 
         val heading = TextView(this).apply {
-            text = "HAMZA MASK PRO"
-            textSize = 25f
+            text = title
+            textSize = 24f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(0, 18, 0, 6)
+            setPadding(0, 12, 0, 22)
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
 
-        val subtitle = TextView(this).apply {
-            text = "Android Utility & Testing Toolkit"
-            textSize = 13f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 25)
-        }
-
         content.addView(heading)
-        content.addView(subtitle)
-
-        addCard("📍 GPS TOOLS", "Location and GPS testing") {
-            showMessage("GPS Tools", "GPS testing module will be added next.")
-        }
-
-        addCard("📷 CAMERA LAB", "Test camera functions") {
-            showMessage("Camera Lab", "Camera testing module will be added next.")
-        }
-
-        addCard("📱 DEVICE INFO", "View Android device information") {
-            showDeviceInfo()
-        }
-
-        addCard("🔐 PRIVACY LAB", "Review app permissions and privacy") {
-            showPermissionsInfo()
-        }
-
-        addCard("🌐 NETWORK LAB", "Network and connectivity tools") {
-            showMessage("Network Lab", "Network diagnostics module will be added next.")
-        }
-
-        addCard("🕒 TIME TOOLS", "Current date and time") {
-            showTimeInfo()
-        }
-
-        val footer = TextView(this).apply {
-            text = "HAMZA MASK PRO • VERSION 1.0"
-            textSize = 11f
-            setTextColor(Color.GRAY)
-            gravity = Gravity.CENTER
-            setPadding(0, 25, 0, 12)
-        }
-
-        content.addView(footer)
         scroll.addView(content)
         root.addView(scroll)
         setContentView(root)
+
+        currentContent = content
+    }
+
+    private lateinit var currentContent: LinearLayout
+
+    private fun showDashboard() {
+        gpsScreen = false
+        stopGps()
+
+        baseLayout("HAMZA MASK PRO")
+
+        addCard("GPS TOOLS", "Live GPS location and accuracy") {
+            showGpsScreen()
+        }
+
+        addCard("CAMERA LAB", "Camera testing tools") {
+            message("Camera Lab", "Coming soon")
+        }
+
+        addCard("DEVICE INFO", "Android device information") {
+            message(
+                "Device Information",
+                "Model: ${Build.MODEL}\nManufacturer: ${Build.MANUFACTURER}\nAndroid: ${Build.VERSION.RELEASE}\nSDK: ${Build.VERSION.SDK_INT}"
+            )
+        }
+
+        addCard("PRIVACY LAB", "Privacy and permissions") {
+            message(
+                "Privacy Lab",
+                "Location permission is requested only when GPS Tools is opened."
+            )
+        }
+
+        addCard("NETWORK LAB", "Network diagnostics") {
+            message("Network Lab", "Coming soon")
+        }
+
+        addCard("TIME TOOLS", "Current date and time") {
+            val date = SimpleDateFormat(
+                "dd MMM yyyy, hh:mm:ss a",
+                Locale.getDefault()
+            ).format(Date())
+            message("Time Tools", date)
+        }
+    }
+
+    private fun showGpsScreen() {
+        gpsScreen = true
+        stopGps()
+        baseLayout("GPS TOOLS")
+
+        gpsStatus = addText("Status: Waiting for permission", 15f, accent)
+        latitude = addText("Latitude: --", 16f, Color.WHITE)
+        longitude = addText("Longitude: --", 16f, Color.WHITE)
+        accuracy = addText("Accuracy: --", 16f, Color.WHITE)
+        altitude = addText("Altitude: --", 16f, Color.WHITE)
+        speed = addText("Speed: --", 16f, Color.WHITE)
+        provider = addText("Provider: --", 16f, Color.WHITE)
+
+        addButton("GET LIVE LOCATION") {
+            requestGpsPermission()
+        }
+
+        addButton("STOP GPS") {
+            stopGps()
+            gpsStatus.text = "Status: GPS stopped"
+        }
+
+        addButton("BACK TO HOME") {
+            showDashboard()
+        }
+
+        requestGpsPermission()
+    }
+
+    private fun addText(
+        value: String,
+        size: Float,
+        color: Int
+    ): TextView {
+        val view = TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            setPadding(14, 12, 14, 12)
+            setBackgroundColor(card)
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.setMargins(0, 5, 0, 5)
+        currentContent.addView(view, params)
+        return view
+    }
+
+    private fun addButton(label: String, action: () -> Unit) {
+        val button = Button(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(0, 130, 115))
+            setOnClickListener { action() }
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.setMargins(0, 8, 0, 8)
+        currentContent.addView(button, params)
     }
 
     private fun addCard(
@@ -104,93 +193,201 @@ class MainActivity : Activity() {
         description: String,
         action: () -> Unit
     ) {
-        val card = LinearLayout(this).apply {
+        val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(cardColor)
             setPadding(18, 16, 18, 16)
+            setBackgroundColor(card)
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
         }
 
-        val titleView = TextView(this).apply {
+        val heading = TextView(this).apply {
             text = title
             textSize = 17f
-            setTextColor(accentColor)
+            setTextColor(accent)
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
 
-        val descriptionView = TextView(this).apply {
+        val detail = TextView(this).apply {
             text = description
             textSize = 13f
             setTextColor(Color.LTGRAY)
             setPadding(0, 6, 0, 0)
         }
 
-        card.addView(titleView)
-        card.addView(descriptionView)
+        box.addView(heading)
+        box.addView(detail)
 
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
         params.setMargins(0, 7, 0, 7)
-        content.addView(card, params)
+        currentContent.addView(box, params)
     }
 
-    private fun showMessage(title: String, message: String) {
+    private fun requestGpsPermission() {
+        val fine = checkSelfPermission(
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val coarse = checkSelfPermission(
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (fine || coarse) {
+            startGps()
+        } else {
+            requestPermissions(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ),
+                LOCATION_REQUEST
+            )
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(
+            requestCode, permissions, grantResults
+        )
+
+        if (requestCode == LOCATION_REQUEST) {
+            val fine = checkSelfPermission(
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+            val coarse = checkSelfPermission(
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (fine || coarse) {
+                startGps()
+            } else {
+                gpsStatus.text = "Status: Location permission denied"
+            }
+        }
+    }
+
+    private fun startGps() {
+        if (!gpsScreen) return
+
+        try {
+            val fine = checkSelfPermission(
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+            val manager = locationManager ?: return
+
+            val selectedProvider = if (fine) {
+                LocationManager.GPS_PROVIDER
+            } else {
+                LocationManager.NETWORK_PROVIDER
+            }
+
+            if (!manager.isProviderEnabled(selectedProvider)) {
+                gpsStatus.text =
+                    "Status: Please turn on Location in phone settings"
+                return
+            }
+
+            stopGps()
+
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    latitude.text =
+                        "Latitude: ${location.latitude}"
+
+                    longitude.text =
+                        "Longitude: ${location.longitude}"
+
+                    accuracy.text =
+                        "Accuracy: ${location.accuracy} meters"
+
+                    altitude.text =
+                        "Altitude: ${location.altitude} meters"
+
+                    speed.text =
+                        "Speed: ${location.speed} m/s"
+
+                    provider.text =
+                        "Provider: ${location.provider ?: "Unknown"}"
+
+                    gpsStatus.text = "Status: Location received"
+                }
+
+                override fun onProviderEnabled(name: String) {
+                    gpsStatus.text = "Status: GPS provider enabled"
+                }
+
+                override fun onProviderDisabled(name: String) {
+                    gpsStatus.text = "Status: GPS provider disabled"
+                }
+
+                override fun onStatusChanged(
+                    name: String?,
+                    status: Int,
+                    extras: Bundle?
+                ) {}
+            }
+
+            gpsListener = listener
+
+            manager.requestLocationUpdates(
+                selectedProvider,
+                1000L,
+                0f,
+                listener
+            )
+
+            gpsStatus.text = "Status: Searching for location..."
+
+        } catch (e: SecurityException) {
+            gpsStatus.text = "Status: Location permission required"
+        } catch (e: Exception) {
+            gpsStatus.text = "GPS Error: ${e.message}"
+        }
+    }
+
+    private fun stopGps() {
+        try {
+            gpsListener?.let {
+                locationManager?.removeUpdates(it)
+            }
+        } catch (_: Exception) {
+        }
+
+        gpsListener = null
+    }
+
+    private fun message(title: String, text: String) {
         android.app.AlertDialog.Builder(this)
             .setTitle(title)
-            .setMessage(message)
+            .setMessage(text)
             .setPositiveButton("OK", null)
             .show()
     }
 
-    private fun showDeviceInfo() {
-        val info = """
-            Device: ${Build.MODEL}
-            Manufacturer: ${Build.MANUFACTURER}
-            Android Version: ${Build.VERSION.RELEASE}
-            SDK Version: ${Build.VERSION.SDK_INT}
-            Device ID: ${
-                Settings.Secure.getString(
-                    contentResolver,
-                    Settings.Secure.ANDROID_ID
-                ) ?: "Unavailable"
-            }
-        """.trimIndent()
-
-        showMessage("Device Information", info)
+    override fun onPause() {
+        super.onPause()
+        stopGps()
     }
 
-    private fun showPermissionsInfo() {
-        val info = """
-            App: Hamza Mask Pro
-
-            This prototype does not request
-            location, camera or microphone access.
-
-            You can review app permissions
-            in Android Settings.
-        """.trimIndent()
-
-        showMessage("Privacy Lab", info)
+    override fun onResume() {
+        super.onResume()
+        if (gpsScreen) {
+            requestGpsPermission()
+        }
     }
 
-    private fun showTimeInfo() {
-        val date = SimpleDateFormat(
-            "dd MMMM yyyy",
-            Locale.getDefault()
-        ).format(Date())
-
-        val time = SimpleDateFormat(
-            "hh:mm:ss a",
-            Locale.getDefault()
-        ).format(Date())
-
-        showMessage(
-            "Time Tools",
-            "Date: $date\nTime: $time"
-        )
+    override fun onDestroy() {
+        stopGps()
+        super.onDestroy()
     }
 }
