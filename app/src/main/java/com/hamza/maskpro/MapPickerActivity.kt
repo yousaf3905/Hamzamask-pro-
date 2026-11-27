@@ -46,22 +46,23 @@ class MapPickerActivity : Activity() {
         val resetButton = Button(this).apply {
             text = "Reset Map to Multan"
             setOnClickListener {
-                webView.evaluateJavascript(
-                    "resetMap()", null
-                )
+                webView.evaluateJavascript("resetMap()", null)
             }
         }
 
         layout.addView(heading)
         layout.addView(coordinates)
+
         layout.addView(
             webView,
             LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
             )
         )
-        layout.addView(resetButton)
 
+        layout.addView(resetButton)
         setContentView(layout)
 
         webView.loadDataWithBaseURL(
@@ -89,9 +90,12 @@ class MapPickerActivity : Activity() {
         <head>
         <meta name="viewport"
               content="width=device-width, initial-scale=1">
+
         <link rel="stylesheet"
               href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
         <style>
             html, body, #map {
                 height: 100%;
@@ -99,10 +103,14 @@ class MapPickerActivity : Activity() {
             }
         </style>
         </head>
+
         <body>
         <div id="map"></div>
+
         <script>
-            var map = L.map('map').setView([30.1575, 71.5249], 13);
+            var map = L.map('map').setView(
+                [30.1575, 71.5249], 13
+            );
 
             L.tileLayer(
                 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
